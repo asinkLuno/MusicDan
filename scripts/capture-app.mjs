@@ -132,6 +132,22 @@ try {
     `document.querySelectorAll('[role="checkbox"]').length > 0 && !document.body.innerText.includes('正在搜索歌曲版本')`,
     'search results',
   );
+  // 评论数按视口懒加载：滚动一遍列表让所有行的评论数请求发出，再回到顶部截图
+  await evaluate(
+    `new Promise((resolve) => {
+      const row = document.querySelector('[data-song-id]');
+      const list = row?.closest('[class*="overflow-y-auto"]');
+      if (!list) return resolve();
+      const timer = setInterval(() => {
+        list.scrollTop += 600;
+        if (list.scrollTop + list.clientHeight >= list.scrollHeight - 1) {
+          clearInterval(timer);
+          list.scrollTop = 0;
+          setTimeout(resolve, 500);
+        }
+      }, 80);
+    })`,
+  );
   await waitFor(`!document.body.innerText.includes('评论数加载中')`, 'real comment counts');
   await new Promise((resolve) => setTimeout(resolve, 500));
   await capture(searchPath);
