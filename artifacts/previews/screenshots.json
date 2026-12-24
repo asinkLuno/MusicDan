@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "appVersion": "0.1.7",
-  "sourceCommit": "95c4068d7493e743b64e78e85e0365f9852751b2",
-  "generatedAt": "2026-11-26T04:04:30.220Z",
+  "appVersion": "0.1.10",
+  "sourceCommit": "4cef97c657196d020764593f05ccaba0e0ce162e",
+  "generatedAt": "2026-12-24T09:01:04.035Z",
   "screen": {
     "width": 1080,
     "height": 2340
@@ -19,32 +19,32 @@
   ],
   "screenshots": {
     "app-danmaku.png": {
-      "sha256": "56c10da16bd3baba48837fbecc8405580edce1937d01f2984e4e1fa81d5061e1",
+      "sha256": "2a4622341f23e14bfbd4c535f6dd24f6213242279f622c8f517fe52607b35565",
       "width": 1080,
       "height": 2340
     },
     "app-fullscreen.png": {
-      "sha256": "21a1e7904ef10831745e7cce96ef24aa3151441448271928105eb910e8451178",
+      "sha256": "b97798ac46662a1fe5cd921263b9325dab270e6ffe536c9dc87ff52c79fbae0b",
       "width": 1080,
       "height": 2340
     },
     "app-search.png": {
-      "sha256": "bb656b232a41e6fe6493d7ea3f084f8d1acc2be8d02664065bf148b3ac276f29",
+      "sha256": "02a3c8ca8486b7d57706eee60b32b8819af804f6fe368ae9f338c90b877f3d33",
       "width": 1080,
       "height": 2340
     },
     "november-rain-danmaku.png": {
-      "sha256": "8a854678bcc0036c1aef7050312414f7715da8e1798e0f6c7058f2f776e1375c",
+      "sha256": "abaaad2d5bc2540f02f411802a1774c552d87b6c71a52edc1a9c24598e143c54",
       "width": 1080,
       "height": 2340
     },
     "november-rain-fullscreen.png": {
-      "sha256": "9a27def4c8cdb37bc57236d538ea3a1df28535ffe96d42e9806a37b34e45a19c",
+      "sha256": "b35c7231e9ee35a662e0911c13d43c3fa6deada553270e01fe3f62039f4cc974",
       "width": 1080,
       "height": 2340
     },
     "november-rain-search.png": {
-      "sha256": "a79cfa1b10e63397b7b38b4e109cb4cf94f64e1e722d7a5a6db6c6c4a738aeee",
+      "sha256": "27bbcf5fb77adc4625de2d24eb22c70ff2dfcf57b8895eacd9370542d90274cb",
       "width": 1080,
       "height": 2340
     }
