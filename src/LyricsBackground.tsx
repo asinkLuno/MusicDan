@@ -1,8 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
-import { IconKey } from '@/components/ui/icon-key';
-import { Key } from '@/components/ui/key';
-import { Separator } from '@/components/ui/separator/separator';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { activeLine, prepareLyrics } from './lyrics';
 import type { LyricLine, Lyrics } from './lyrics';
@@ -348,9 +347,9 @@ export const LyricsBackground = memo(function LyricsBackground({
     return result?.id === songId && result.error ? (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
         <p className="text-center text-sm text-muted-foreground">歌词加载失败</p>
-        <Key size="sm" variant="secondary" onClick={() => setRetry((value) => value + 1)}>
+        <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>
           重试歌词
-        </Key>
+        </Button>
       </div>
     ) : null;
 
@@ -398,16 +397,15 @@ export const LyricsBackground = memo(function LyricsBackground({
       {browsing && (
         <>
           <div className="pointer-events-none absolute top-1/2 right-3 left-3 z-30 flex -translate-y-1/2 items-center gap-2">
-            <IconKey
-              variant="primary"
-              size="sm"
-              className="pointer-events-auto"
+            <Button
+              size="icon"
+              className="pointer-events-auto size-9"
               disabled={!canSeek || busy}
               aria-label={`从 ${formatTime(parsed.lines[selected]?.start ?? 0)} 播放`}
               onClick={() => void playSelected()}
             >
-              <Play />
-            </IconKey>
+              <Play className="size-4" />
+            </Button>
             <Separator className="flex-1" />
             <span className="font-mono text-xs font-semibold text-primary tabular-nums">
               {formatTime(parsed.lines[selected]?.start ?? 0)}
@@ -415,9 +413,9 @@ export const LyricsBackground = memo(function LyricsBackground({
           </div>
           <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1">
             {!canSeek && <span className="text-xs text-muted-foreground">当前音乐 App 不支持从歌词定位播放</span>}
-            <Key size="sm" variant="secondary" onClick={follow}>
+            <Button variant="outline" size="sm" onClick={follow}>
               回到当前
-            </Key>
+            </Button>
           </div>
         </>
       )}

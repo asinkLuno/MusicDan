@@ -74,7 +74,7 @@
 
 `main` 是唯一的发布基线；`releases` 只用于触发发布，不能作为独立的开发或发布来源。GitHub Actions 负责构建、发布与部署：
 
-- 本地调试 APK：`yarn tauri android build --debug --target aarch64 --apk`。
+- 本地调试 APK：`bun run tauri android build --debug --target aarch64 --apk`。
 - 发布：把 `main` 快进同步到 `releases` 分支（或在该分支手动运行 `Release Android APK and website`）：
 
   ```sh
@@ -83,18 +83,18 @@
 
   工作流会构建签名 arm64 APK、校验应用 ID / 版本号 / 架构 / 证书，创建或复用 `v<版本>` GitHub Release，重新截图并构建 React 发布页，生成 `latest.json` / `releases.json`，最后部署到 GitHub Pages。发布页使用相对资源路径，`latest.json` / `releases.json` 由 `scripts/pages-release.mjs` 从 GitHub Releases 生成，不要手工维护。
 
-- 发布前：同步 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 的版本号，更新 `release-notes.md`，提交并推送 `main`，运行 `yarn quality`。签名材料从 GitHub Actions Secrets 读取，配置说明见 [Android 发布签名](docs/android-signing.md)。
+- 发布前：同步 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 的版本号，更新 `release-notes.md`，提交并推送 `main`，运行 `bun run quality`。签名材料从 GitHub Actions Secrets 读取，配置说明见 [Android 发布签名](docs/android-signing.md)。
 - CI 构建编号使用 `github.run_number`，APK `versionCode = 1000000000 + 构建编号`；APK、`.sha256` 和更新说明同时挂在 GitHub Release 上，发布页直接从 Release 下载。
-- 旧的 `yarn release` / `yarn release:check` 与 `deploy/musicdan/` ECS 部署已停用，仅保留作历史参考。
+- 旧的 `bun run release` / `bun run release:check` 与 `deploy/musicdan/` ECS 部署已停用，仅保留作历史参考。
 
 ## 开发
 
 ```sh
-yarn                                # 安装依赖（本项目只用 yarn，不要用 npm/pnpm）
-yarn dev                            # 浏览器预览界面；媒体功能需要安卓真机
-yarn build                          # TypeScript 检查及前端构建
-yarn tauri android dev              # 真机调试
-yarn tauri android build --debug --target aarch64 --apk
+bun install                         # 安装依赖（本项目只用 bun，不要用 npm/yarn/pnpm）
+bun run dev                         # 浏览器预览界面；媒体功能需要安卓真机
+bun run build                       # TypeScript 检查及前端构建
+bun run tauri android dev           # 真机调试
+bun run tauri android build --debug --target aarch64 --apk
 ```
 
 安卓构建需要 JDK、Android SDK / NDK 和对应的 Rust target，并设置 `ANDROID_HOME`、`NDK_HOME`。项目包含已定制的 `src-tauri/gen/android`，不要重新初始化覆盖其中的系统栏适配。

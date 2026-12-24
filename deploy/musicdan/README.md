@@ -6,22 +6,21 @@
 
 ## 构建与安装控件
 
-```sh
-yarn --cwd website install --frozen-lockfile
-yarn --cwd website build
-yarn --cwd website shadcn add <控件名>
-```
+````sh
+bun install --cwd website --frozen-lockfile
+bun run --cwd website build
+cd website && bunx shadcn add <控件名>
 
-官网与 Tauri 应用分别管理依赖与 yarn.lock；不会把官网依赖打入 APK。
+官网与 Tauri 应用分别管理依赖与 bun.lock；不会把官网依赖打入 APK。
 
 ## 本地发布流程
 
 正式发布沿用当前 macmini 上的本地流程；从 `main` 同步到 `releases` 分支只会触发 GitHub Actions 构建签名 arm64 APK 工件，不创建 Release、不发布官网。先将版本号、源码与 `release-notes.md` 合入并推送 `main`，工作区除生成截图外必须干净。
 
 ```sh
-yarn release:check
-yarn release
-```
+bun run release:check
+bun run release
+````
 
 `release:check` 执行静态检查、版本与说明检查、本机依赖、GitHub 权限、main 与标签、服务器历史及目录检查；不会打标、构建或上传。需要网络，会 fetch main 及已存在的同名 tag。
 
@@ -34,7 +33,7 @@ yarn release
 5. 在 GitHub 创建草稿 Release，上传同一 APK、校验文件和 `release-notes.md`，下载回验后一并公开。GitHub 正文直接读取相同的更新日志，不使用自动生成说明。
 6. 在服务器发布锁内确认旧记录未变化，原子切换 `public/latest`，同时更新发布页、APK、`latest.json` 和 `releases.json`。发布页通过 `/latest.json` 显示新版本号。随后清理服务器较早版本，仅保留最近 3 个；GitHub 历史 Release 保留。
 
-本机需安装根目录和 website 的 yarn 依赖、Android SDK build-tools/NDK、Java、Rust Android target、Google Chrome、workbench、gh，并登录有仓库写权限的 GitHub 账号。SDK 默认位于 `~/Library/Android/sdk`，可通过 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 指定；NDK 可用 `NDK_HOME` 或 `ANDROID_NDK_HOME` 指定。设置 `MUSICDAN_ECS_INSTANCE`，备份并配置现有私有签名材料。连接服务器的方法见根目录 AGENTS.md。
+本机需安装根目录和 website 的 bun 依赖、Android SDK build-tools/NDK、Java、Rust Android target、Google Chrome、workbench、gh，并登录有仓库写权限的 GitHub 账号。SDK 默认位于 `~/Library/Android/sdk`，可通过 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 指定；NDK 可用 `NDK_HOME` 或 `ANDROID_NDK_HOME` 指定。设置 `MUSICDAN_ECS_INSTANCE`，备份并配置现有私有签名材料。连接服务器的方法见根目录 AGENTS.md。
 
 当前 macmini 的环境配置保存在被 Git 忽略的 `android-signing/release-env.sh`，新终端先执行 `source android-signing/release-env.sh`。首版使用新签名，私有备份需包含 `android-signing/musicdan.keystore`、`android-signing/signing-credentials.txt` 和 `src-tauri/gen/android/keystore.properties`；旧内部测试版需卸载后重新安装。
 
@@ -44,10 +43,10 @@ yarn release
 - `versionCode` 延续 `1000000000 + 构建编号`，构建编号从服务器历史分配并固定在标签中；读取失败禁止归零。旧标签已清理不代表 Android 升级编号可以重置。
 - 同名标签必须是本流程生成的附注标签，指向相同 main SHA，且更新说明摘要相同。标签冲突立即中止，绝不强推标签。
 - 本地产物保存在 `artifacts/releases/vX.Y.Z/`。重复运行复用已校验的 APK；官网包完整生成后也复用。上传附件同名时核验摘要，不覆盖；摘要不同则停止。
-- GitHub 与官网不能跨平台原子发布。GitHub 发布后官网切换失败，保留标签、Release 和本地缓存，修复原因后重跑 `yarn release`，补完官网切换。
+- GitHub 与官网不能跨平台原子发布。GitHub 发布后官网切换失败，保留标签、Release 和本地缓存，修复原因后重跑 `bun run release`，补完官网切换。
 - GitHub 已有草稿或正式版本、或服务器已经暂存该版本时，本地完整缓存缺失就停止，需恢复原缓存，不能重新构建同名版本。其他发布抢先改变服务器历史时停止，不复用已经冲突的编号。
 - 同一工作区通过 `artifacts/releases/.release-lock` 防止并发构建。进程异常终止留下锁时，确认没有发布进程后再删除该锁目录；不要删除版本产物目录。
-- 不再提供 `release:site`；截图和发布页始终跟随同一次完整发布。`yarn build:release-site` 仍可单独构建官网，但需自行启动预览服务和 Chrome。
+- 不再提供 `release:site`；截图和发布页始终跟随同一次完整发布。`bun run build:release-site` 仍可单独构建官网，但需自行启动预览服务和 Chrome。
 
 参考：[Android 版本管理](https://developer.android.com/studio/publish/versioning)、[Android 应用签名](https://developer.android.com/studio/publish/app-signing)、[Git tag](https://git-scm.com/docs/git-tag)、[GitHub Release CLI](https://cli.github.com/manual/gh_release_create)。
 

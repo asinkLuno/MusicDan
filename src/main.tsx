@@ -4,12 +4,10 @@ import './index.css';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MessagesSquare, Search, Settings as SettingsIcon } from 'lucide-react';
-import { BevelFeedback } from '@/lib/feedback';
-import { Alert, AlertDescription } from '@/components/ui/alert/alert';
-import { Badge, BadgeLamp } from '@/components/ui/badge';
-import { Key } from '@/components/ui/key';
-import { Panel, PanelContent, PanelFooter, PanelHeader } from '@/components/ui/panel/panel';
-import { PresetTabs, PresetTabsList, PresetTabsTab } from '@/components/ui/preset-keys';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { Danmaku } from './Danmaku';
 import { LyricsBackground } from './LyricsBackground';
@@ -33,9 +31,6 @@ const SAFE_AREA_STYLE = {
   paddingLeft: 'max(env(safe-area-inset-left, 0px), var(--system-inset-left, 0px))',
   paddingRight: 'max(env(safe-area-inset-right, 0px), var(--system-inset-right, 0px))',
 } as const;
-const PANEL_HEADER_STYLE = { justifyContent: 'space-between', padding: '0.65rem 0.9rem' } as const;
-const PANEL_CONTENT_STYLE = { padding: 0 } as const;
-const PANEL_FOOTER_STYLE = { padding: '0.75rem 0.9rem' } as const;
 const TAB_FALLBACK = (
   <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">加载中…</div>
 );
@@ -156,23 +151,23 @@ function App() {
   return (
     <div className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground" style={SAFE_AREA_STYLE}>
       {error && (
-        <Alert variant="WARNING" className="shrink-0">
+        <Alert variant="destructive" className="shrink-0">
           <div className="flex items-center justify-between gap-3">
             <AlertDescription>{error}</AlertDescription>
-            <Key size="sm" variant="secondary" aria-label="关闭提示" onClick={clearError}>
+            <Button variant="outline" size="sm" aria-label="关闭提示" onClick={clearError}>
               关闭
-            </Key>
+            </Button>
           </div>
         </Alert>
       )}
 
-      <PresetTabs
+      <Tabs
         value={tab}
         onValueChange={(value) => {
           setTab(String(value));
           void invoke('plugin:media|haptic_feedback', { kind: 'tick' }).catch(() => {});
         }}
-        className="flex min-h-0 flex-1 flex-col gap-0"
+        className="flex min-h-0 flex-1 flex-col"
       >
         <main
           className={cn(
@@ -181,9 +176,9 @@ function App() {
           )}
         >
           {tab === 'danmaku' && (
-            <Panel notch={full ? 'none' : 'md'} aria-label="弹幕播放器" className="flex min-h-[120px] flex-1 flex-col">
+            <section aria-label="弹幕播放器" className="flex min-h-0 flex-1 flex-col gap-3">
               {(np || !full) && (
-                <PanelHeader style={PANEL_HEADER_STYLE}>
+                <header className={cn('flex shrink-0 items-center gap-3', full && 'px-4 pt-3')}>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <MarqueeText text={np ? np.title : 'MusicDan'} kind="title" />
                     <MarqueeText
@@ -197,11 +192,9 @@ function App() {
                   </div>
                   {!full && (
                     <Badge
-                      tone={merged ? 'warning' : snapshot?.song ? 'success' : 'neutral'}
-                      lit={Boolean(merged || snapshot?.song)}
+                      variant={merged || snapshot?.song ? 'default' : 'secondary'}
                       className="max-w-[52%] shrink-0"
                     >
-                      <BadgeLamp />
                       <span className="truncate">
                         {merged && snapshot?.songs
                           ? `已合并 ${snapshot.songs.length} 首歌曲的评论`
@@ -213,10 +206,15 @@ function App() {
                       </span>
                     </Badge>
                   )}
-                </PanelHeader>
+                </header>
               )}
 
-              <PanelContent className="scanlines relative flex min-h-0 flex-1 flex-col p-0" style={PANEL_CONTENT_STYLE}>
+              <div
+                className={cn(
+                  'relative flex min-h-[160px] flex-1 flex-col overflow-hidden bg-card',
+                  !full && 'rounded-2xl',
+                )}
+              >
                 <LyricsBackground
                   key={`${currentKey}:${lyricSong?.songId}`}
                   snapshot={snapshot}
@@ -230,22 +228,24 @@ function App() {
                   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 p-5 text-center">
                     <p className="m-0 text-sm text-muted-foreground">{waiting}</p>
                     {!snapshot?.permissionGranted ? (
-                      <Key
-                        variant="primary"
-                        onClick={() => void invoke('plugin:media|open_permission_settings').catch(fail)}
-                      >
+                      <Button onClick={() => void invoke('plugin:media|open_permission_settings').catch(fail)}>
                         授权读取播放信息
-                      </Key>
+                      </Button>
                     ) : snapshot?.error ? (
-                      <Key variant="secondary" onClick={() => void invoke('retry_match').catch(fail)}>
+                      <Button variant="secondary" onClick={() => void invoke('retry_match').catch(fail)}>
                         重新匹配
-                      </Key>
+                      </Button>
                     ) : null}
                   </div>
                 )}
-              </PanelContent>
+              </div>
 
-              <PanelFooter style={PANEL_FOOTER_STYLE}>
+              <div
+                className={cn(
+                  'flex shrink-0 flex-col',
+                  full && 'bg-gradient-to-t from-background/95 to-transparent px-4 pb-3 pt-6',
+                )}
+              >
                 <PlaybackControls
                   key={`${currentKey}:${np?.packageName || ''}`}
                   snapshot={snapshot}
@@ -261,14 +261,15 @@ function App() {
                   onOpenManualMatch={openManualMatch}
                   onSelectLyric={selectLyric}
                 />
-              </PanelFooter>
-            </Panel>
+              </div>
+            </section>
           )}
 
           {tab === 'search' && (
             <Suspense fallback={TAB_FALLBACK}>
               <SearchView
-                nowPlaying={np}
+                playingDuration={np?.duration || 0}
+                canMatch={Boolean(np)}
                 currentKey={currentKey}
                 selectedSongs={selectedSongs}
                 onSelectSongs={selectSongs}
@@ -297,42 +298,38 @@ function App() {
         </main>
 
         {!full && (
-          <nav aria-label="主导航" className="w-full shrink-0 px-4 pt-1 pb-3">
+          <nav aria-label="主导航" className="w-full shrink-0 border-t bg-background px-3 pt-2 pb-2">
             <div className="mx-auto w-full max-w-[850px]">
-              <PresetTabsList className="grid w-full grid-cols-3">
-                <PresetTabsTab value="danmaku" className="w-full">
-                  <MessagesSquare />
+              <TabsList className="grid h-16 w-full grid-cols-3 rounded-2xl">
+                <TabsTrigger value="danmaku" className="flex-col gap-1 text-xs data-active:shadow-none">
+                  <MessagesSquare className="size-5" />
                   弹幕
-                </PresetTabsTab>
-                <PresetTabsTab
+                </TabsTrigger>
+                <TabsTrigger
                   value="search"
-                  className="w-full"
+                  className="flex-col gap-1 text-xs data-active:shadow-none"
                   onPointerEnter={() => void loadSearchView()}
                   onFocus={() => void loadSearchView()}
                 >
-                  <Search />
+                  <Search className="size-5" />
                   搜索匹配
-                </PresetTabsTab>
-                <PresetTabsTab
+                </TabsTrigger>
+                <TabsTrigger
                   value="settings"
-                  className="w-full"
+                  className="flex-col gap-1 text-xs data-active:shadow-none"
                   onPointerEnter={() => void loadSettingsView()}
                   onFocus={() => void loadSettingsView()}
                 >
-                  <SettingsIcon />
+                  <SettingsIcon className="size-5" />
                   设置
-                </PresetTabsTab>
-              </PresetTabsList>
+                </TabsTrigger>
+              </TabsList>
             </div>
           </nav>
         )}
-      </PresetTabs>
+      </Tabs>
     </div>
   );
 }
 
-createRoot(document.getElementById('root')!).render(
-  <BevelFeedback haptics>
-    <App />
-  </BevelFeedback>,
-);
+createRoot(document.getElementById('root')!).render(<App />);

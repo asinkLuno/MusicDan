@@ -1,13 +1,12 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { Badge, BadgeLamp } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card/card';
-import { Key } from '@/components/ui/key';
-import { LatchCheckbox } from '@/components/ui/latch-checkbox';
-import { NumberWheel } from '@/components/ui/number-wheel';
-import { TextField, TextFieldAdornment, TextFieldInput, TextFieldSlot } from '@/components/ui/text-field';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { durationsMatch, formatTime } from './types';
-import type { NowPlaying, Song } from './types';
+import type { Song } from './types';
 import { invoke } from './commands';
 
 export interface SearchRequest {
@@ -15,8 +14,9 @@ export interface SearchRequest {
   nonce: number;
 }
 
-export default function SearchView({
-  nowPlaying,
+export default memo(function SearchView({
+  playingDuration,
+  canMatch,
   currentKey,
   selectedSongs,
   onSelectSongs,
@@ -26,7 +26,8 @@ export default function SearchView({
   onError,
   autoSearch,
 }: {
-  nowPlaying: NowPlaying | null | undefined;
+  playingDuration: number;
+  canMatch: boolean;
   currentKey: string;
   selectedSongs: Song[];
   onSelectSongs: (songs: Song[], selected: boolean) => void;
@@ -135,49 +136,49 @@ export default function SearchView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5">
-      <div className="flex shrink-0 flex-col gap-1">
+      <div className="flex shrink-0 flex-col gap-1 px-1">
         <h1 className="m-0 text-xl font-bold">搜索匹配</h1>
-        <p className="m-0 font-mono text-xs text-muted-foreground">
+        <p className="m-0 text-xs text-muted-foreground">
           选择与当前播放一致的歌曲版本
-          {nowPlaying && nowPlaying.duration > 0 ? ` · 当前时长 ${formatTime(nowPlaying.duration)}` : ''}
+          {playingDuration > 0 ? ` · 当前时长 ${formatTime(playingDuration)}` : ''}
         </p>
       </div>
       <form onSubmit={(e) => void handleSubmit(e)} className="flex shrink-0 items-center gap-2">
-        <TextField className="flex-1">
-          <TextFieldSlot>
-            <TextFieldAdornment>
-              <Search />
-            </TextFieldAdornment>
-            <TextFieldInput
-              aria-label="搜索歌名或歌手"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索歌名、歌手"
-            />
-          </TextFieldSlot>
-        </TextField>
-        <Key type="submit" size="md" variant="secondary" pending={searching} disabled={searching || !query.trim()}>
-          {searching ? '搜索中' : '搜索'}
-        </Key>
+        <div className="relative flex-1">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            aria-label="搜索歌名或歌手"
+            className="h-12 pl-10 text-base"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索歌名、歌手"
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+          />
+        </div>
+        <Button type="submit" className="h-12 px-5" disabled={searching || !query.trim()}>
+          {searching ? '搜索中…' : '搜索'}
+        </Button>
       </form>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="flex flex-1 items-center gap-1.5 text-xs text-muted-foreground">
-          <span>勾选多首可合并弹幕 · 已选</span>
-          <NumberWheel value={selectedSongs.length} tone="black" className="text-xs" />
-          <span>首</span>
-        </div>
-        <Key size="sm" variant="secondary" disabled={!selectedSongs.length || busy} onClick={onClearSelection}>
+        <p className="m-0 flex-1 min-w-0 text-xs text-muted-foreground">
+          勾选多首可合并弹幕 · 已选{' '}
+          <span className="font-semibold text-foreground tabular-nums">{selectedSongs.length}</span> 首
+        </p>
+        <Button variant="outline" className="h-10" disabled={!selectedSongs.length || busy} onClick={onClearSelection}>
           清空
-        </Key>
-        <Key
-          size="sm"
-          variant="primary"
-          pending={busy}
-          disabled={!nowPlaying || busy || !selectedSongs.length}
+        </Button>
+        <Button
+          className="h-10"
+          disabled={!canMatch || busy || !selectedSongs.length}
           onClick={() => void mergeMatches()}
         >
-          应用选择
-        </Key>
+          {busy ? '应用中…' : '应用选择'}
+        </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div ref={listRef} className="flex flex-col gap-2.5">
@@ -192,8 +193,8 @@ export default function SearchView({
               selectedSongs={selectedSongs}
               onSelect={onSelectSongs}
               commentCounts={commentCounts}
-              playingDuration={nowPlaying?.duration || 0}
-              disabled={!nowPlaying || busy}
+              playingDuration={playingDuration}
+              disabled={!canMatch || busy}
             />
           )}
           {!searching && !searched && (
@@ -206,7 +207,7 @@ export default function SearchView({
       </div>
     </div>
   );
-}
+});
 
 const SearchResults = memo(function SearchResults({
   songs,
@@ -236,11 +237,12 @@ const SearchResults = memo(function SearchResults({
       <Card
         key={song.songId}
         data-song-id={song.songId}
-        className="shrink-0 [contain-intrinsic-size:auto_84px] [content-visibility:auto]"
+        className="shrink-0 py-0 [contain-intrinsic-size:auto_92px] [content-visibility:auto]"
       >
-        <CardContent className="flex items-center gap-3 p-3.5">
-          <LatchCheckbox
+        <CardContent className="flex items-center gap-3.5 p-4">
+          <Checkbox
             aria-label={`选择 ${song.name} · ${song.album}`}
+            className="size-5"
             checked={isSelected}
             disabled={disabled}
             onCheckedChange={(checked) => onSelect([song], checked === true)}
@@ -250,15 +252,10 @@ const SearchResults = memo(function SearchResults({
             <p className="m-0 truncate text-xs text-muted-foreground">
               {[song.artists, song.album].filter(Boolean).join(' · ')}
             </p>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
-              <span>{song.duration > 0 ? formatTime(song.duration) : '时长未知'}</span>
-              {durationsMatch(song.duration, playingDuration) && (
-                <Badge tone="warning" lit>
-                  <BadgeLamp />
-                  时长一致
-                </Badge>
-              )}
-              <span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span className="tabular-nums">{song.duration > 0 ? formatTime(song.duration) : '时长未知'}</span>
+              {durationsMatch(song.duration, playingDuration) && <Badge>时长一致</Badge>}
+              <span className="tabular-nums">
                 {count === undefined
                   ? '评论数加载中…'
                   : count === null

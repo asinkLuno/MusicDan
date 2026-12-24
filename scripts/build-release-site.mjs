@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { root, validateManifest } from './site-assets.mjs';
 
-execFileSync('yarn', ['--cwd', fileURLToPath(new URL('website/', root)), 'build'], {
+execFileSync('bun', ['run', '--cwd', fileURLToPath(new URL('website/', root)), 'build'], {
   cwd: fileURLToPath(root),
   stdio: 'inherit',
 });

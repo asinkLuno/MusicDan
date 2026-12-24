@@ -25,7 +25,7 @@ const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const args = process.argv.slice(2);
 assert(
   args.every((arg) => arg === '--check'),
-  '仅支持 yarn release 或 yarn release:check',
+  '仅支持 bun run release 或 bun run release:check',
 );
 const run = (command, argv, options = {}) => execFileSync(command, argv, { cwd: root, encoding: 'utf8', ...options });
 const git = (...argv) => run('git', argv).trim();
@@ -70,7 +70,7 @@ const output = path.join(root, 'artifacts/releases', tag);
 const bundleFile = path.join(output, 'bundle.json');
 const commit = git('rev-parse', 'HEAD');
 cleanSource(commit);
-run('yarn', ['quality'], { stdio: 'inherit' });
+run('bun', ['run', 'quality'], { stdio: 'inherit' });
 const tauri = await json(path.join(root, 'src-tauri/tauri.conf.json'));
 const cargo = await readFile(path.join(root, 'src-tauri/Cargo.toml'), 'utf8');
 const lock = await readFile(path.join(root, 'src-tauri/Cargo.lock'), 'utf8');
@@ -250,7 +250,7 @@ async function buildSite() {
   });
   const previewUrl = `http://127.0.0.1:${port}/`;
   const profile = await mkdtemp(path.join(tmpdir(), 'musicdan-chrome-'));
-  const preview = spawn('yarn', ['dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+  const preview = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
     cwd: root,
     env,
     stdio: 'inherit',
@@ -284,7 +284,7 @@ async function buildSite() {
       await delay(500);
     }
     assert(endpoint && ready && !failure, 'Chrome 或应用预览启动失败');
-    run('yarn', ['build:release-site'], {
+    run('bun', ['run', 'build:release-site'], {
       env: { ...env, CHROME_DEBUG_URL: endpoint, MUSICDAN_PREVIEW_URL: previewUrl },
       stdio: 'inherit',
     });
@@ -310,7 +310,7 @@ if (!existsSync(bundleFile)) {
   } else {
     console.log(`[build] ${tag} / versionCode ${plan.version_code}`);
     await rm(path.join(android, 'app/build/outputs/apk'), { recursive: true, force: true });
-    run('yarn', ['tauri', 'android', 'build', '--apk', '--split-per-abi', '--target', 'aarch64'], {
+    run('bun', ['run', 'tauri', 'android', 'build', '--apk', '--split-per-abi', '--target', 'aarch64'], {
       env,
       stdio: 'inherit',
     });

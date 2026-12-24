@@ -26,8 +26,8 @@ Unlike standalone music players, MusicDan works alongside any existing Android m
 
 ## Capabilities and Constraints
 
-- **UI Framework:** Unified with the website on **Tailwind CSS v4 + shadcn/ui**, reusing skeuomorphic hardware components from **Bevel** (`@bevel`) and CRT/panel components from **SciFiCN** (`@scificn`) installed via `yarn shadcn add`.
-- **Package Manager & Quality Gate:** `yarn` only; `yarn quality` (ESLint + Prettier) and `yarn build` must pass with zero warnings/errors.
+- **UI Framework:** Unified with the website on **Tailwind CSS v4 + shadcn/ui**, reusing skeuomorphic hardware components from **Bevel** (`@bevel`) and CRT/panel components from **SciFiCN** (`@scificn`) installed via `bunx shadcn add`.
+- **Package Manager & Quality Gate:** `bun` only; `bun run quality` (ESLint + Prettier) and `bun run build` must pass with zero warnings/errors.
 - **No Test Files:** Per repository policy, do not add unit/integration/e2e/snapshot tests.
 - **Safe Areas & Ergonomics:** Respect Android system bar insets (`env(safe-area-inset-*)` / `--system-inset-*`), minimum 44–48px touch targets, reduced-motion preference, and Android back behavior.
 

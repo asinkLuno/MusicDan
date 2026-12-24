@@ -13,7 +13,7 @@
 - GitHub Pages 使用 Actions 发布（`build_type=workflow`），站点使用相对资源路径，既可部署在 `/MusicDan/` 项目路径，也可后续绑定自定义域名。不要手工在 `gh-pages` 分支提交构建产物。
 - 发布前同步 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 和 `src-tauri/Cargo.lock` 中的应用版本，并更新 `release-notes.md`，提交并推送 `main`。生成的 `artifacts/previews/` 截图允许变动，其余工作区必须干净。
 - 签名材料只保存在本地 `android-signing/` 与 `src-tauri/gen/android/keystore.properties`（务必私有备份，不要提交或上传到任何远端）；CI 从 Repository Secrets 恢复。Android SDK/NDK、Java、Rust `aarch64-linux-android` target、Google Chrome 和已登录且有仓库写权限的 `gh` 是本地校验所需的依赖。
-- `scripts/release.mjs` 与 `deploy/musicdan/` 是已停用的 ECS/Caddy 发布方案，仅作历史参考；`yarn release` / `yarn release:check` 不再是发布入口。正式发布统一通过 `main` → `releases` 的 Actions 流程。
+- `scripts/release.mjs` 与 `deploy/musicdan/` 是已停用的 ECS/Caddy 发布方案，仅作历史参考；`bun run release` / `bun run release:check` 不再是发布入口。正式发布统一通过 `main` → `releases` 的 Actions 流程。
 
 ### 发布说明格式
 
@@ -28,17 +28,17 @@
 
 ## 静态检查门禁
 
-- 统一入口为 `yarn quality`，依次运行 ESLint（`yarn lint`）与 Prettier 格式检查（`yarn format:check`）。lint 错误、警告或格式不符均中止流程。
-- 应用构建、发布页构建及发布流程必须执行门禁；APK 构建的 `beforeBuildCommand` 与 `website` 的 `prebuild` 都会运行 `yarn quality`。
-- 门禁只检查，不自动修改文件。格式修复使用 `yarn format`，修复后重新运行 `yarn quality`。
+- 统一入口为 `bun run quality`，依次运行 ESLint（`bun run lint`）与 Prettier 格式检查（`bun run format:check`）。lint 错误、警告或格式不符均中止流程。
+- 应用构建、发布页构建及发布流程必须执行门禁；APK 构建的 `beforeBuildCommand` 与 `website` 的 `prebuild` 都会运行 `bun run quality`。
+- 门禁只检查，不自动修改文件。格式修复使用 `bun run format`，修复后重新运行 `bun run quality`。
 - ESLint 覆盖项目 JavaScript / TypeScript（含 Node.js 脚本）；Prettier 范围由 `.prettierignore` 定义，外部技能包不纳入格式检查。
 - 不用测试用例替代或扩展此门禁。
 
 ## 包管理器
 
-本项目的 Tauri 前端使用 **yarn** 作为包管理器（以根目录 `yarn.lock` 为准）。
+本项目的 Tauri 前端和官网使用 **bun** 作为包管理器（以根目录 `bun.lock` 与 `website/bun.lock` 为准）。
 
-**不要**使用 npm 或 pnpm（不要运行 `npm install` / `pnpm install`，也不要生成 `package-lock.json` 或 `pnpm-lock.yaml`），以避免 lockfile 冲突。
+**不要**使用 npm、yarn 或 pnpm（不要运行 `npm install` / `yarn install` / `pnpm install`，也不要生成 `package-lock.json`、`yarn.lock` 或 `pnpm-lock.yaml`），以避免 lockfile 冲突。
 
 ## 官网与下载页 UI
 
@@ -47,7 +47,7 @@
 - 发布页与 APK 由同一次 `main` → `releases` 同步发布；下载地址指向 GitHub Release 附件，`latest.json` / `releases.json` 由 `scripts/pages-release.mjs` 生成，不要手工维护版本号或下载链接。
 - 旧的 `deploy/musicdan/` 与 `scripts/release.mjs` ECS/Caddy 部署已停用，仅保留作历史参考。
 - 官网 UI 框架使用 **shadcn/ui**，只使用 shadcn/ui 提供的控件并组合页面，**不要手写自定义 UI 控件，也不要手动复制控件源码**。
-- 新增 shadcn/ui 控件必须通过 **yarn 调用官方 shadcn CLI** 安装；依赖同样使用 yarn 管理，不使用 npm、npx 或 pnpm。
+- 新增 shadcn/ui 控件必须通过 **bunx 调用官方 shadcn CLI** 安装；依赖同样使用 bun 管理，不使用 npm、npx、yarn 或 pnpm。
 - 布局和主题沿用 shadcn/ui 官方生成的配置，不另行引入其他 UI 框架或自建样式体系。
 - 本节适用于官网与下载页；应用前端同样采用 Tailwind CSS v4 + shadcn/ui（叠加 Bevel + SciFiCN 拟物组件），见下节。
 
@@ -60,8 +60,8 @@
 
 约束：
 
-- 新增控件一律通过 **`yarn shadcn add`** 从官方 shadcn、`@bevel` 或 `@scificn` 注册表安装，直接使用组件库原版样式与官方主题（`class="dark" data-theme="alien" data-bevel-theme="brass"`），不手搓裸 HTML 交互控件，不手写自定义 `.tube-*` CSS 类或覆写组件形状，也不用 npm / npx / pnpm。
-- `src/index.css` 仅保留 `yarn shadcn add` 写入的 Bevel 原版样式与 SciFiCN 官方 `alien` 主题变量及 `.scanlines`；共享 Canvas 与安卓悬浮窗的弹幕色阶位于 `public/danmaku-effects.json`（由 `src/theme.ts` 导出）。
+- 新增控件一律通过 **`bunx shadcn add`** 从官方 shadcn、`@bevel` 或 `@scificn` 注册表安装，直接使用组件库原版样式与官方主题（`class="dark" data-theme="alien" data-bevel-theme="brass"`），不手搓裸 HTML 交互控件，不手写自定义 `.tube-*` CSS 类或覆写组件形状，也不用 npm / npx / yarn / pnpm。
+- `src/index.css` 仅保留 `bunx shadcn add` 写入的 Bevel 原版样式与 SciFiCN 官方 `alien` 主题变量及 `.scanlines`；共享 Canvas 与安卓悬浮窗的弹幕色阶位于 `public/danmaku-effects.json`（由 `src/theme.ts` 导出）。
 - 图标统一使用 `lucide-react`，不再维护手写 SVG 图标包装或 Tamagui 依赖。
 
 ## 项目级 Skills
@@ -80,7 +80,7 @@
 
 - 应用截图统一使用安卓竖屏 **9:19.5** 比例，默认输出 **1080 × 2340** PNG（浏览器视口 432 × 936 CSS 像素，设备像素比 2.5）；普通页、全屏页和搜索页保持一致，通过运行时视口重新截图，不拉伸旧图片。
 
-- 需要电脑生成应用截图时，运行真实应用前端：`yarn dev`，访问 `http://localhost:1420/?demo=creep`。
-- 允许模拟 Radiohead — Creep 的原生播放状态；歌曲搜索、评论和歌词使用 `tests/fixtures/ncm-creep.json` 中保存的网易云真实数据（歌词为带原时间戳的短片段），不能编造；截图和演示默认离线读取、无有效期，仅显式运行 `yarn fixtures:refresh` 更新。November Rain (2022 Version) 场景使用 `?demo=november-rain&position=433000&freeze=1` 和 `tests/fixtures/ncm-november-rain.json`，通过 `yarn fixtures:refresh november-rain` 更新。界面必须由项目实际 React 代码渲染。
+- 需要电脑生成应用截图时，运行真实应用前端：`bun run dev`，访问 `http://localhost:1420/?demo=creep`。
+- 允许模拟 Radiohead — Creep 的原生播放状态；歌曲搜索、评论和歌词使用 `tests/fixtures/ncm-creep.json` 中保存的网易云真实数据（歌词为带原时间戳的短片段），不能编造；截图和演示默认离线读取、无有效期，仅显式运行 `bun run fixtures:refresh` 更新。November Rain (2022 Version) 场景使用 `?demo=november-rain&position=433000&freeze=1` 和 `tests/fixtures/ncm-november-rain.json`，通过 `bun run fixtures:refresh november-rain` 更新。界面必须由项目实际 React 代码渲染。
 - 不得用 SVG、绘制图片或替换网页图片冒充真实运行截图。
 - 浏览器无法验证跨应用悬浮、安卓权限与原生服务；这类截图需使用 Android 模拟器或真机。

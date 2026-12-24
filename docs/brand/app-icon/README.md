@@ -12,7 +12,7 @@
 rsvg-convert -w 1024 -h 1024 docs/brand/app-icon/icon.svg -o docs/brand/app-icon/icon.png
 rsvg-convert -w 1024 -h 1024 docs/brand/app-icon/background.svg -o docs/brand/app-icon/background.png
 rsvg-convert -w 1024 -h 1024 docs/brand/app-icon/foreground.svg -o docs/brand/app-icon/foreground.png
-yarn tauri icon docs/brand/app-icon/icons.json
+bun run tauri icon docs/brand/app-icon/icons.json
 ```
 
 官网构建会通过 `website/scripts/optimize-brand.mjs` 从本目录的 `icon.svg` 自动生成 `website/public/brand/icon-128.webp` 和 `favicon-64.png`，无需手动维护。

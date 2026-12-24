@@ -12,14 +12,14 @@ metadata:
 ## 硬性规则
 
 - 发布来源只能是 `main`;`releases` 只用于快进同步触发发布,不能在上面开发或提交独立改动(CI 会用 merge-base 校验,不是 main 的祖先直接失败)。
-- 包管理只用 **yarn**,不要用 npm/pnpm/npx。
+- 包管理只用 **bun**,不要用 npm/yarn/pnpm/npx。
 - `release-notes.md` 是唯一更新日志来源:GitHub Release 正文、Pages 元数据、应用内更新界面共用它。只记录**当前版本**的更新,不展示构建编号。
 - 版本号必须在 4 个文件中同步:`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`(改完 Cargo.toml 后在 `src-tauri/` 下运行 `cargo update -p musicdan` 刷新 lock,或让下一次 cargo 命令刷新)。
 - APK `versionCode = 1000000000 + github.run_number`,由 CI 自动写入,不要手工指定。
 - 不手工往 `gh-pages` 提交构建产物;Pages 用 Actions 发布(build_type=workflow),站点资源用相对路径(`website/vite.config.ts` 中 `base: './'`)。
 - `latest.json` / `releases.json` 由 `scripts/pages-release.mjs` 从 GitHub Releases API 生成,不要手工维护版本号或下载链接。
 - 签名材料只存在本地 `android-signing/` 与 Repository Secrets,永远不要生成替代证书。参见 `docs/android-signing.md`。
-- 不编写测试用例;用 `yarn quality`(ESLint + Prettier)做门禁,lint 错误、警告或格式不符都算失败。
+- 不编写测试用例;用 `bun run quality`(ESLint + Prettier)做门禁,lint 错误、警告或格式不符都算失败。
 
 ## 发布 checklist
 
@@ -39,7 +39,7 @@ metadata:
    ```
 
    系统要求如有变化,同步更新发布页与 README。
-3. **本地校验**:运行 `yarn quality`;需要真机验证时用调试构建 `yarn tauri android build --debug --target aarch64 --apk`。
+3. **本地校验**:运行 `bun run quality`;需要真机验证时用调试构建 `bun run tauri android build --debug --target aarch64 --apk`。
 4. **提交并推送 `main`**:工作区必须干净(`artifacts/previews/` 生成的截图允许变动)。
 5. **触发发布**(二选一):
 

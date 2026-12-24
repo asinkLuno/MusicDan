@@ -31,7 +31,7 @@ export function ncmPreview() {
           .then((data) => res.end(data))
           .catch(() => {
             res.statusCode = 503;
-            res.end(JSON.stringify({ error: '缺少测试数据，请先运行 yarn fixtures:refresh' }));
+            res.end(JSON.stringify({ error: '缺少测试数据，请先运行 bun run fixtures:refresh' }));
           });
       });
     },

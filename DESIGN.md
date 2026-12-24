@@ -77,7 +77,7 @@ Portrait-first `9:19.5` Android shell (`432 × 936` CSS px @ `2.5×` DPR) respec
 
 ### Do
 
-- **Do** install all new UI controls via `yarn shadcn add` from `@bevel`, `@scificn`, or official shadcn registries.
+- **Do** install all new UI controls via `bunx shadcn add` from `@bevel`, `@scificn`, or official shadcn registries.
 - **Do** use components as shipped with their official `brass` + `alien` themes and props (`variant`, `size`, `tone`, `lit`, `notch`, `fasteners`).
 - **Do** keep `public/danmaku-effects.json` aligned with the warm amber tube palette for both WebView Canvas and Android native floating overlay.
 
@@ -85,4 +85,4 @@ Portrait-first `9:19.5` Android shell (`432 × 936` CSS px @ `2.5×` DPR) respec
 
 - **Don't** hand-roll raw HTML interactive controls or custom `.tube-*` CSS classes.
 - **Don't** override Bevel button shapes, borders, or component variables with ad-hoc Tailwind hacks.
-- **Don't** reintroduce Tamagui dependencies, purple/lavender tints, or npm/pnpm lockfiles.
+- **Don't** reintroduce Tamagui dependencies, purple/lavender tints, or npm/yarn/pnpm lockfiles.

@@ -1,11 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
-import { Dial, DialMark } from '@/components/ui/dial';
-import { IconKey } from '@/components/ui/icon-key';
-import { Key, KeyLamp } from '@/components/ui/key';
-import { NumberWheel } from '@/components/ui/number-wheel';
-import { Progress } from '@/components/ui/progress/progress';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
 import { PlaybackClock } from './playbackClock';
 import { formatTime, trackKey } from './types';
 import type { Snapshot, Song } from './types';
@@ -15,8 +11,6 @@ const LyricsSourceDialog = lazy(() => import('./LyricsSourceDialog'));
 
 // Android PlaybackState action bits, supplied by the selected media session.
 const actions = { pause: 2, play: 4, previous: 16, next: 32, seek: 256, toggle: 512 };
-const PERCENT_FORMAT: Intl.NumberFormatOptions = { style: 'percent', maximumFractionDigits: 0 };
-const MID_MARK = <DialMark value={0.5} tone="amber" />;
 
 export const PlaybackControls = memo(function PlaybackControls({
   snapshot,
@@ -58,13 +52,11 @@ export const PlaybackControls = memo(function PlaybackControls({
   const [position, setPosition] = useState(0);
   const [preview, setPreview] = useState<number | null>(null);
   const previewRef = useRef<number | null>(null);
-  const dragging = useRef(false);
   const seeking = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const previewing = preview != null;
   const awaiting = useRef<{ target: number; sentAt: number } | null>(null);
   const seekReleaseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const commitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const np = snapshot?.nowPlaying;
   const duration = Math.max(0, np?.duration || 0);
@@ -140,7 +132,6 @@ export const PlaybackControls = memo(function PlaybackControls({
     () => () => {
       clearTimeout(releaseTimer.current);
       clearTimeout(seekReleaseTimer.current);
-      clearTimeout(commitTimer.current);
     },
     [],
   );
@@ -202,126 +193,99 @@ export const PlaybackControls = memo(function PlaybackControls({
   );
 
   const displayed = Math.max(0, Math.min(duration, preview ?? position));
-  const ratio = duration > 0 ? displayed / duration : 0;
-  const dialDisabled = seekDisabled || submitting || duration <= 0;
+
+  const sliderDisabled = seekDisabled || submitting || duration <= 0;
 
   return (
-    <div className="flex w-full min-w-0 items-center gap-3.5" aria-label="播放控制">
-      <div
-        className="flex shrink-0 flex-col items-center"
-        onPointerDownCapture={() => {
-          if (dialDisabled) return;
-          dragging.current = true;
-          clearTimeout(seekReleaseTimer.current);
-          clearTimeout(commitTimer.current);
-          awaiting.current = null;
-          void invoke('plugin:media|haptic_feedback', { kind: 'start' }).catch(() => {});
-        }}
-        onPointerUpCapture={() => {
-          if (!dragging.current) return;
-          dragging.current = false;
-          clearTimeout(commitTimer.current);
-          if (previewRef.current != null) {
-            void invoke('plugin:media|haptic_feedback', { kind: 'end' }).catch(() => {});
-            void seek(previewRef.current);
-          }
-        }}
-        onPointerCancelCapture={() => {
-          dragging.current = false;
-          clearTimeout(commitTimer.current);
-          previewRef.current = null;
-          setPreview(null);
-        }}
-      >
-        <Dial
-          className={cn(full ? 'w-20 gap-1' : 'w-24 gap-1.5')}
-          min={0}
-          max={1}
-          step={0.01}
-          ticks={20}
-          value={ratio}
-          disabled={dialDisabled}
-          format={PERCENT_FORMAT}
-          marks={MID_MARK}
-          label="进度旋钮"
-          onValueChange={(nextRatio) => {
-            if (dialDisabled) return;
-            const target = Math.round(nextRatio * duration);
+    <div className="flex w-full min-w-0 flex-col gap-3" aria-label="播放控制">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2 font-mono text-xs tabular-nums">
+          <span className="font-semibold text-primary">{formatTime(displayed)}</span>
+          <span className="text-muted-foreground">{formatTime(duration)}</span>
+        </div>
+        <Slider
+          value={[Math.round(displayed)]}
+          max={Math.max(1, Math.round(duration))}
+          step={1000}
+          disabled={sliderDisabled}
+          aria-label="播放进度"
+          className="touch-none"
+          onPointerDown={() => {
+            if (sliderDisabled) return;
+            void invoke('plugin:media|haptic_feedback', { kind: 'start' }).catch(() => {});
+          }}
+          onValueChange={(values) => {
+            if (sliderDisabled) return;
+            const target = values[0] ?? 0;
             previewRef.current = target;
             setPreview(target);
-            void invoke('plugin:media|haptic_feedback', { kind: 'tick' }).catch(() => {});
-            if (!dragging.current) {
-              clearTimeout(commitTimer.current);
-              commitTimer.current = setTimeout(() => {
-                void seek(target);
-              }, 200);
-            }
+          }}
+          onValueCommit={() => {
+            if (sliderDisabled || previewRef.current == null) return;
+            void invoke('plugin:media|haptic_feedback', { kind: 'end' }).catch(() => {});
+            void seek(previewRef.current);
           }}
         />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <NumberWheel value={totalComments} tone="black" className="text-sm" />
-          <span className="truncate font-mono text-xs text-muted-foreground tabular-nums">
-            条评论 · 显示 {visibleComments} 条{loadingMore ? ' · 后台补充中' : ''}
-          </span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label="上一首"
+            disabled={!can('previous')}
+            onClick={() => void control('previous')}
+          >
+            <SkipBack className="size-5" />
+          </Button>
+          <Button
+            size="lg"
+            className="size-14 rounded-full disabled:opacity-60"
+            aria-label={playing ? '暂停' : '播放'}
+            disabled={!canToggle}
+            onClick={() => void control(playing ? 'pause' : 'play')}
+          >
+            {playing ? <Pause className="size-6" /> : <Play className="size-6" />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label="下一首"
+            disabled={!can('next')}
+            onClick={() => void control('next')}
+          >
+            <SkipForward className="size-5" />
+          </Button>
         </div>
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2 font-mono text-xs tabular-nums">
-            <div className="font-semibold text-primary">{formatTime(displayed)}</div>
-            <div className="text-muted-foreground">{formatTime(duration)}</div>
-          </div>
-          <Progress value={ratio * 100} showValue={false} aria-label="播放进度" />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <IconKey
-              size="md"
-              variant="secondary"
-              aria-label="上一首"
-              disabled={!can('previous')}
-              onClick={() => void control('previous')}
-            >
-              <SkipBack />
-            </IconKey>
-            <Key
-              size="md"
-              variant="primary"
-              aria-label={playing ? '暂停' : '播放'}
-              pending={busy && (requested?.action === 'play' || requested?.action === 'pause')}
-              disabled={!canToggle}
-              onClick={() => void control(playing ? 'pause' : 'play')}
-            >
-              <KeyLamp />
-              {playing ? <Pause /> : <Play />}
-              <span>{playing ? '暂停' : '播放'}</span>
-            </Key>
-            <IconKey
-              size="md"
-              variant="secondary"
-              aria-label="下一首"
-              disabled={!can('next')}
-              onClick={() => void control('next')}
-            >
-              <SkipForward />
-            </IconKey>
-          </div>
-          <IconKey size="md" variant="secondary" aria-label={full ? '退出全屏' : '全屏弹幕'} onClick={onToggleFull}>
-            {full ? <Minimize2 /> : <Maximize2 />}
-          </IconKey>
-        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label={full ? '退出全屏' : '全屏弹幕'}
+          onClick={onToggleFull}
+        >
+          {full ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
+        </Button>
+      </div>
+
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <p className="m-0 min-w-0 truncate font-mono text-xs text-muted-foreground tabular-nums">
+          {totalComments} 条评论 · 显示 {visibleComments} 条{loadingMore ? ' · 后台补充中' : ''}
+        </p>
         {!full && (
           <div className="flex flex-wrap items-center gap-2">
-            <Key size="sm" variant="secondary" aria-label="手动匹配" onClick={onOpenManualMatch}>
+            <Button variant="outline" size="sm" className="h-9" aria-label="手动匹配" onClick={onOpenManualMatch}>
               手动匹配
-            </Key>
+            </Button>
             {lyricSongs.length > 1 && (
               <Suspense
                 fallback={
-                  <Key size="sm" variant="secondary" disabled>
+                  <Button variant="outline" size="sm" className="h-9" disabled>
                     歌词来源
-                  </Key>
+                  </Button>
                 }
               >
                 <LyricsSourceDialog

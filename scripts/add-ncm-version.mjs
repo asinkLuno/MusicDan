@@ -3,7 +3,7 @@ import { recordComments, recordLyrics } from './ncm-recording.mjs';
 
 const [name, rawId] = process.argv.slice(2);
 if (!['creep', 'november-rain'].includes(name) || !/^[1-9][0-9]+$/.test(rawId || ''))
-  throw new Error('用法：yarn fixtures:add-version <场景> <歌曲ID>');
+  throw new Error('用法：bun run fixtures:add-version <场景> <歌曲ID>');
 const path = new URL(`../tests/fixtures/ncm-${name}.json`, import.meta.url);
 const fixture = JSON.parse(await readFile(path, 'utf8'));
 const id = Number(rawId);

@@ -5,15 +5,15 @@
 ## 流水线步骤(build job)
 
 1. **校验来源**:`releases` 构建的提交必须是 `origin/main` 的祖先,否则报错终止——保证发布的都是 main 上已有的代码。
-2. **环境**:Node 24.22.1 + Yarn Classic(corepack 固定 1.22.22)、JDK 17(temurin)、固定版本的 Android SDK/NDK、Rust + `aarch64-linux-android` target;`yarn install --frozen-lockfile` 与 `yarn --cwd website install --frozen-lockfile`。
+2. **环境**:Node 24.22.1 + Bun 1.4.5、JDK 17(temurin)、固定版本的 Android SDK/NDK、Rust + `aarch64-linux-android` target;根目录与 `website/` 分别运行 `bun install --frozen-lockfile`。
 3. **恢复签名**:从 Repository Secrets(`ANDROID_KEYSTORE_BASE64` / `ANDROID_KEY_ALIAS` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_PASSWORD`)解出 keystore。任一 secret 缺失立即失败,绝不生成替代证书。
-4. **构建 APK**:tauri-action 执行 `tauri android build --apk --split-per-abi --target aarch64`,注入 `MUSICDAN_BUILD_NUMBER = github.run_number`;`beforeBuildCommand` 会跑 `yarn build`,内含 `yarn quality` 门禁。
+4. **构建 APK**:tauri-action 执行 `tauri android build --apk --split-per-abi --target aarch64`,注入 `MUSICDAN_BUILD_NUMBER = github.run_number`;`beforeBuildCommand` 会跑 `bun run build`,内含 `bun run quality` 门禁。
 5. **校验 APK**(build-tools `apksigner` / `aapt`):
    - 签名证书 SHA-256 必须等于 `ANDROID_CERT_SHA256`(workflow 顶部 env,与现有 keystore 一致);
    - 包名 `io.github.asinkluno.musicdan`、`versionCode = 1000000000 + run_number`、`versionName` 等于 `package.json` 版本、native code 为 `arm64-v8a`;
    - 恰好产出一个签名 arm64 APK,复制为 `artifacts/ci/MusicDan_<版本>_arm64.apk` 并生成 `.sha256`。
 6. **发布 GitHub Release**(细节见下节)。
-7. **重新截图并构建发布页**:安装中文字体 `fonts-noto-cjk` → 启动 `yarn dev`(1420)与无头 Chrome(CDP 9229)→ `yarn build:release-site`(内含截图、校验、发布页构建)。
+7. **重新截图并构建发布页**:安装中文字体 `fonts-noto-cjk` → 启动 `bun run dev`(1420)与无头 Chrome(CDP 9229)→ `bun run build:release-site`(内含截图、校验、发布页构建)。
 8. **生成 Pages 元数据**:`node scripts/pages-release.mjs --output website/dist --tag v<版本>`。
 9. **部署**:上传 `website/dist/` 为 Pages artifact,deploy job 用 `actions/deploy-pages` 发布。
 10. **清理签名材料**(`if: always()`):删除 `android-signing/musicdan.keystore` 与 `src-tauri/gen/android/keystore.properties`。

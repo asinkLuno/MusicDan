@@ -1,20 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Breaker, BreakerPanel, BreakerPanelTitle, BreakerRow } from '@/components/ui/breaker';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card/card';
-import { DetentKnob, DetentKnobStop } from '@/components/ui/detent-knob';
-import { Dial, DialMark } from '@/components/ui/dial';
-import {
-  DipSwitch,
-  DipSwitchBank,
-  DipSwitchLegend,
-  DipSwitchReadout,
-  DipSwitchToggle,
-} from '@/components/ui/dip-switch';
-import { Key } from '@/components/ui/key';
-import { NumberWheel } from '@/components/ui/number-wheel';
-import { Progress } from '@/components/ui/progress/progress';
-import { Separator } from '@/components/ui/separator/separator';
-import { TextField, TextFieldDescription, TextFieldInput, TextFieldLabel } from '@/components/ui/text-field';
+import { memo, useCallback, useEffect, useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { compareVersions, parseReleaseNotes } from './release';
 import type { ReleaseInfo, UpdateStatus } from './release';
@@ -28,12 +21,56 @@ const DOWNLOAD_PAGE = 'https://asinkluno.github.io/MusicDan/';
 // 设置页多次进出时复用检查结果，避免重复请求
 let updateCache: UpdateStatus | null = null;
 
-const PERCENT_FORMAT: Intl.NumberFormatOptions = { style: 'percent', maximumFractionDigits: 0 };
-const FONT_SIZE_MARK = <DialMark value={16} tone="amber" />;
-const OPACITY_MARK = <DialMark value={0.6} tone="amber" />;
 const REFRESH_STOPS = [5, 10, 20, 35, 50, 100];
 
-export default function SettingsView({
+const PERCENT_FORMAT = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 0 });
+
+function SettingRow({
+  label,
+  description,
+  className,
+  children,
+}: {
+  label: string;
+  description?: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className={cn('flex min-h-14 items-center justify-between gap-4 px-5 py-3', className)}>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-sm font-medium text-foreground">{label}</span>
+        {description && <span className="text-xs text-muted-foreground">{description}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SliderRow({
+  label,
+  value,
+  display,
+  children,
+}: {
+  label: string;
+  value: number;
+  display: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2.5 px-5 py-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-foreground">{label}</span>
+        <span className="font-mono text-xs font-semibold text-primary tabular-nums">{display}</span>
+      </div>
+      {children}
+      <input type="hidden" value={value} readOnly aria-hidden="true" />
+    </div>
+  );
+}
+
+export default memo(function SettingsView({
   permissionGranted,
   cfg,
   overlay,
@@ -76,143 +113,92 @@ export default function SettingsView({
     }
   }
 
-  const dipValues = useMemo(
-    () => [
-      ...(cfg.keepScreenOnFullscreen ? ['keepScreenOnFullscreen'] : []),
-      ...(cfg.pinLongComments ? ['pinLongComments'] : []),
-    ],
-    [cfg.keepScreenOnFullscreen, cfg.pinLongComments],
-  );
+  const refreshStops = REFRESH_STOPS.includes(cfg.commentRefreshPercent)
+    ? REFRESH_STOPS
+    : [...REFRESH_STOPS, cfg.commentRefreshPercent].sort((a, b) => a - b);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="min-h-0 flex-1 overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex flex-col gap-4">
-        <div className="flex shrink-0 flex-col gap-1">
-          <h1 className="m-0 text-xl font-bold">控制台设置</h1>
-          <p className="m-0 text-xs text-muted-foreground">使用旋钮、拨码与总闸调节弹幕与跨应用显示</p>
+        <div className="flex shrink-0 flex-col gap-1 px-1">
+          <h1 className="m-0 text-xl font-bold">设置</h1>
+          <p className="m-0 text-xs text-muted-foreground">调整弹幕显示、播放行为与跨应用悬浮</p>
         </div>
 
-        <BreakerPanel>
-          <BreakerPanelTitle>电源与权限总闸</BreakerPanelTitle>
-          <BreakerRow className="justify-around">
-            <Breaker
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="px-5 pt-4 pb-2">
+            <CardTitle>权限</CardTitle>
+          </CardHeader>
+          <CardContent className="divide-y divide-border p-0">
+            <SettingRow
               label="播放信息"
-              description={permissionGranted ? '已授权' : '点击授权'}
-              checked={permissionGranted}
-              tripped={!permissionGranted}
-              onCheckedChange={() => void invoke('plugin:media|open_permission_settings').catch(onError)}
-            />
-            <Breaker
-              label="悬浮弹幕"
-              description={overlay.granted ? '跨应用显示' : '需悬浮权限'}
-              checked={overlay.running}
-              tripped={!overlay.granted && !overlay.running}
-              disabled={busy || !overlay.supported}
-              onCheckedChange={() => void toggleOverlay()}
-            />
-          </BreakerRow>
-        </BreakerPanel>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>弹幕调音台</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 place-items-center gap-4 py-4">
-            <Dial
-              className="w-32 gap-2"
-              min={12}
-              max={32}
-              step={1}
-              ticks={20}
-              value={cfg.fontSize}
-              marks={FONT_SIZE_MARK}
-              label="字号 (px)"
-              onValueChange={(v) => onChange({ fontSize: v })}
-            />
-            <Dial
-              className="w-32 gap-2"
-              min={0.2}
-              max={0.8}
-              step={0.01}
-              ticks={20}
-              value={cfg.opacity}
-              format={PERCENT_FORMAT}
-              marks={OPACITY_MARK}
-              label="不透明度"
-              onValueChange={(v) => onChange({ opacity: Number(v.toFixed(2)) })}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>硬件拨码开关</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <DipSwitch
-              aria-label="播放与弹幕拨码开关"
-              variant="red"
-              value={dipValues}
-              onValueChange={(values) =>
-                onChange({
-                  keepScreenOnFullscreen: values.includes('keepScreenOnFullscreen'),
-                  pinLongComments: values.includes('pinLongComments'),
-                })
-              }
-              className="flex flex-wrap items-center gap-5"
+              description={permissionGranted ? '已授权读取当前播放' : '点击开关前往系统授权'}
             >
-              <DipSwitchBank>
-                <DipSwitchToggle value="keepScreenOnFullscreen">全屏保持常亮</DipSwitchToggle>
-                <DipSwitchToggle value="pinLongComments">长评驻留顶部</DipSwitchToggle>
-              </DipSwitchBank>
-              <div className="flex min-w-[160px] flex-1 flex-col gap-1.5">
-                <DipSwitchLegend />
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>配置码</span>
-                  <DipSwitchReadout format="hex" />
-                </div>
-              </div>
-            </DipSwitch>
-            <p className="m-0 text-xs text-muted-foreground">
-              拨码 1 控制全屏播放时屏幕常亮；拨码 2 将长评改为在顶部或底部居中停留数秒后淡出，不遮挡当前歌词。
-            </p>
+              <Switch
+                aria-label="授权读取播放信息"
+                checked={permissionGranted}
+                onCheckedChange={() => void invoke('plugin:media|open_permission_settings').catch(onError)}
+              />
+            </SettingRow>
+            <SettingRow label="悬浮弹幕" description={overlay.granted ? '在其他应用上层显示弹幕' : '需要悬浮窗权限'}>
+              <Switch
+                aria-label="开启悬浮弹幕"
+                checked={overlay.running}
+                disabled={busy || !overlay.supported}
+                onCheckedChange={() => void toggleOverlay()}
+              />
+            </SettingRow>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>评论更新与显示</CardTitle>
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="px-5 pt-4 pb-2">
+            <CardTitle>弹幕显示</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-sm font-medium text-foreground">评论增长后重新抓取</span>
-              <RefreshPercentKnob
-                value={cfg.commentRefreshPercent}
-                onChange={(v) => onChange({ commentRefreshPercent: v })}
+          <CardContent className="divide-y divide-border p-0">
+            <SliderRow label="字号" value={cfg.fontSize} display={`${cfg.fontSize} px`}>
+              <Slider
+                value={[cfg.fontSize]}
+                min={12}
+                max={32}
+                step={1}
+                aria-label="弹幕字号"
+                className="touch-none"
+                onValueChange={(values) => onChange({ fontSize: values[0] ?? cfg.fontSize })}
               />
-              <p className="m-0 text-center text-xs text-muted-foreground">
-                默认增长 10% 后更新。仅在打开或切换歌曲时检查总评论数，未达到阈值时继续使用本地缓存。
-              </p>
-            </div>
-            <Separator />
-            <TextField>
-              <div className="flex items-center justify-between gap-2">
-                <TextFieldLabel htmlFor="comment-limit">合并后的弹幕显示上限</TextFieldLabel>
-                {cfg.commentLimit != null && <NumberWheel value={cfg.commentLimit} tone="black" className="text-xs" />}
+            </SliderRow>
+            <SliderRow label="不透明度" value={cfg.opacity} display={PERCENT_FORMAT.format(cfg.opacity)}>
+              <Slider
+                value={[cfg.opacity]}
+                min={0.2}
+                max={0.8}
+                step={0.01}
+                aria-label="弹幕不透明度"
+                className="touch-none"
+                onValueChange={(values) => onChange({ opacity: Number((values[0] ?? cfg.opacity).toFixed(2)) })}
+              />
+            </SliderRow>
+            <div className="flex flex-col gap-2.5 px-5 py-4">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="comment-limit" className="text-sm font-medium text-foreground">
+                  弹幕显示上限
+                </Label>
+                <span className="font-mono text-xs font-semibold text-primary tabular-nums">
+                  {cfg.commentLimit == null ? '不限' : cfg.commentLimit}
+                </span>
               </div>
               <div className="flex items-center gap-2">
-                <TextFieldInput
+                <Input
                   id="comment-limit"
-                  aria-label="合并后的弹幕显示上限"
+                  type="text"
                   inputMode="numeric"
-                  className="flex-1"
-                  placeholder="不限，显示全部合并弹幕"
+                  className="h-11 flex-1"
+                  placeholder="留空表示不限"
                   value={commentLimitDraft}
                   onChange={(e) => setCommentLimitDraft(e.target.value)}
                 />
-                <Key
-                  size="md"
-                  variant="secondary"
+                <Button
+                  className="h-11"
                   onClick={() => {
                     const value = commentLimitDraft.trim();
                     if (!value) {
@@ -227,14 +213,66 @@ export default function SettingsView({
                     onChange({ commentLimit: limit });
                   }}
                 >
-                  保存上限
-                </Key>
+                  保存
+                </Button>
               </div>
-              <TextFieldDescription>
-                后台始终全量抓取，每新增 1000
-                条更新弹幕。合并后的一组算一条，留空则全部显示；设置上限后优先显示高赞弹幕。修改显示上限无需重新抓取。
-              </TextFieldDescription>
-            </TextField>
+              <p className="m-0 text-xs text-muted-foreground">
+                后台始终全量抓取；设置上限后优先显示高赞弹幕，合并后的一组算一条，修改无需重新抓取。
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="px-5 pt-4 pb-2">
+            <CardTitle>播放行为</CardTitle>
+          </CardHeader>
+          <CardContent className="divide-y divide-border p-0">
+            <SettingRow label="全屏保持常亮" description="全屏弹幕播放时阻止屏幕自动熄灭">
+              <Switch
+                aria-label="全屏保持常亮"
+                checked={cfg.keepScreenOnFullscreen}
+                onCheckedChange={(checked) => onChange({ keepScreenOnFullscreen: checked === true })}
+              />
+            </SettingRow>
+            <SettingRow label="长评驻留" description="长评在顶部或底部居中停留数秒后淡出，不遮挡当前歌词">
+              <Switch
+                aria-label="长评驻留顶部"
+                checked={cfg.pinLongComments}
+                onCheckedChange={(checked) => onChange({ pinLongComments: checked === true })}
+              />
+            </SettingRow>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="px-5 pt-4 pb-2">
+            <CardTitle>评论更新</CardTitle>
+          </CardHeader>
+          <CardContent className="divide-y divide-border p-0">
+            <div className="flex flex-col gap-1 px-5 py-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-medium text-foreground">评论增长后重新抓取</span>
+                <Select
+                  value={String(cfg.commentRefreshPercent)}
+                  onValueChange={(value) => onChange({ commentRefreshPercent: Number(value) })}
+                >
+                  <SelectTrigger aria-label="评论增长后重新抓取阈值" className="h-11 w-28">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {refreshStops.map((stop) => (
+                      <SelectItem key={stop} value={String(stop)} className="h-11">
+                        {`${stop}%`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="m-0 text-xs text-muted-foreground">
+                仅在打开或切换歌曲时检查总评论数，未达到阈值时继续使用本地缓存。
+              </p>
+            </div>
           </CardContent>
         </Card>
 
@@ -242,30 +280,10 @@ export default function SettingsView({
       </div>
     </div>
   );
-}
-
-function RefreshPercentKnob({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const stops = useMemo(
-    () => (REFRESH_STOPS.includes(value) ? REFRESH_STOPS : [...REFRESH_STOPS, value].sort((a, b) => a - b)),
-    [value],
-  );
-  return (
-    <DetentKnob
-      aria-label="评论增长后重新抓取阈值"
-      value={String(value)}
-      onValueChange={(next) => onChange(Number(next))}
-    >
-      {stops.map((stop) => (
-        <DetentKnobStop key={stop} value={String(stop)}>
-          {`${stop}%`}
-        </DetentKnobStop>
-      ))}
-    </DetentKnob>
-  );
-}
+});
 
 function ReleaseNotes({ label, release }: { label: string; release?: ReleaseInfo | null }) {
-  const blocks = useMemo(() => (release?.notes ? parseReleaseNotes(release.notes) : []), [release?.notes]);
+  const blocks = release?.notes ? parseReleaseNotes(release.notes) : [];
   if (!blocks.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
@@ -398,23 +416,23 @@ function VersionSection() {
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {status ? `v${status.currentVersion}` : '…'}
           </span>
-          <Key size="sm" variant="secondary" pending={phase === 'loading'} onClick={() => void check()}>
+          <Button variant="outline" size="sm" disabled={phase === 'loading'} onClick={() => void check()}>
             {phase === 'loading' ? '检查中…' : '检查更新'}
-          </Key>
+          </Button>
         </div>
         {phase === 'error' && (
           <div className="flex flex-col gap-2">
             <p className="m-0 text-xs text-muted-foreground">检查更新失败：{checkError}</p>
-            <Key size="sm" variant="secondary" className="self-start" onClick={() => void openUrl(DOWNLOAD_PAGE)}>
+            <Button variant="outline" size="sm" className="self-start" onClick={() => void openUrl(DOWNLOAD_PAGE)}>
               打开下载页
-            </Key>
+            </Button>
           </div>
         )}
         {phase === 'ready' && hasUpdate && latest && (
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-3">
               <span className="flex-1 text-sm font-semibold text-foreground">发现新版本 v{latest.version}</span>
-              <Key size="sm" variant="primary" pending={!!busy} onClick={() => void installUpdate()}>
+              <Button size="sm" disabled={!!busy} onClick={() => void installUpdate()}>
                 {busy === 'download'
                   ? '下载中…'
                   : busy === 'install'
@@ -422,21 +440,26 @@ function VersionSection() {
                     : installerOpened
                       ? '再次安装'
                       : '下载并安装'}
-              </Key>
+              </Button>
             </div>
             {busy === 'download' && (
-              <Progress
-                value={(progress ?? 0) * 100}
-                label={percent === null ? '正在下载并校验安装包…' : `正在下载并校验安装包 ${percent}%`}
-              />
+              <div className="flex flex-col gap-1.5">
+                <Progress
+                  value={(progress ?? 0) * 100}
+                  aria-label={percent === null ? '正在下载并校验安装包' : `正在下载并校验安装包 ${percent}%`}
+                />
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {percent === null ? '正在下载并校验安装包…' : `正在下载并校验安装包 ${percent}%`}
+                </span>
+              </div>
             )}
             {installerOpened && (
               <p className="m-0 text-xs text-muted-foreground">安装包已通过 SHA-256 校验，请在系统安装器中确认安装。</p>
             )}
             {needsPermission && (
-              <Key size="sm" variant="secondary" className="self-start" onClick={() => void openInstallPermission()}>
+              <Button variant="outline" size="sm" className="self-start" onClick={() => void openInstallPermission()}>
                 打开安装授权设置
-              </Key>
+              </Button>
             )}
             {updateError && <p className="m-0 text-xs text-muted-foreground">{updateError}</p>}
           </div>

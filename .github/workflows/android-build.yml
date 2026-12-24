@@ -48,13 +48,11 @@ jobs:
         uses: actions/setup-node@v7.1.0
         with:
           node-version: '24.22.1'
-          cache: yarn
-          cache-dependency-path: |
-            yarn.lock
-            website/yarn.lock
 
-      - name: Pin Yarn Classic
-        run: corepack enable && corepack prepare yarn@1.22.22 --activate
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
 
       - name: Setup JDK and Gradle cache
         uses: actions/setup-java@v6.1.0
@@ -87,10 +85,11 @@ jobs:
           key: android-ndk-${{ env.ANDROID_NDK_VERSION }}
 
       - name: Install frontend dependencies
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Install landing page dependencies
-        run: yarn --cwd website install --frozen-lockfile
+        working-directory: website
+        run: bun install --frozen-lockfile
 
       # 签名材料只从 Secrets 读取；缺失时直接失败，绝不生成替代证书。
       - name: Restore release signing from Secrets
@@ -116,14 +115,14 @@ jobs:
         id: version
         run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
 
-      # tauri-action 负责调用 `tauri android build`；beforeBuildCommand 会执行 `yarn build`，
-      # 其中包含强制静态检查门禁 `yarn quality`。
+      # tauri-action 负责调用 `tauri android build`；beforeBuildCommand 会执行 `bun run build`，
+      # 其中包含强制静态检查门禁 `bun run quality`。
       - name: Build signed arm64 APK
         uses: tauri-apps/tauri-action@v1
         env:
           MUSICDAN_BUILD_NUMBER: ${{ github.run_number }}
         with:
-          tauriScript: yarn tauri
+          tauriScript: bun run tauri
           mobile: android
           args: --apk --split-per-abi --target aarch64
           uploadUpdaterJson: false
@@ -261,7 +260,7 @@ jobs:
       - name: Re-capture screenshots and build the landing page
         run: |
           set -euo pipefail
-          yarn dev > "$RUNNER_TEMP/musicdan-preview.log" 2>&1 &
+          bun run dev > "$RUNNER_TEMP/musicdan-preview.log" 2>&1 &
           preview_pid=$!
           google-chrome --headless --disable-gpu --no-sandbox --no-first-run \
             --remote-debugging-port=9229 --remote-debugging-address=127.0.0.1 \
@@ -280,7 +279,7 @@ jobs:
             cat "$RUNNER_TEMP/musicdan-preview.log" "$RUNNER_TEMP/musicdan-chrome.log"
             exit 1
           fi
-          yarn build:release-site
+          bun run build:release-site
 
       - name: Generate GitHub Pages release metadata
         env:

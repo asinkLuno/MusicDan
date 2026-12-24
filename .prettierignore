@@ -9,7 +9,7 @@ docs
 public
 themes
 tests/fixtures
-yarn.lock
+bun.lock
 
 # External agent skill packages are maintained separately.
 .agents/skills
