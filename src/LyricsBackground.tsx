@@ -457,13 +457,13 @@ const LyricRow = memo(function LyricRow({
         className={cn(
           'flex w-full flex-col items-center justify-center gap-2 px-7 py-3 text-center',
           !reduceMotion && 'transition-[transform,opacity] duration-200 ease-out',
-          focused ? 'scale-100 opacity-100' : nearby ? 'scale-[0.82] opacity-60' : 'scale-[0.82] opacity-25',
+          focused ? 'scale-100 opacity-100' : nearby ? 'scale-[0.82] opacity-60' : 'scale-[0.82] opacity-35',
         )}
       >
         <p
           className={cn(
             'm-0 text-2xl leading-snug font-bold',
-            focused ? 'text-foreground [text-shadow:var(--text-glow-amber)]' : 'text-muted-foreground',
+            focused ? 'text-foreground [text-shadow:var(--text-glow)]' : 'text-muted-foreground',
           )}
         >
           {line.text}

@@ -274,7 +274,11 @@ export const Danmaku = memo(function Danmaku({
           const left = padding - tile * tileWidth;
           if (sprite.effect) {
             // Anchor the gradient to each whole line, so tile boundaries remain seamless.
-            const gradient = ink.createLinearGradient(left, 0, left + Math.max(1, line.width), 0);
+            // Stretch the gradient to at least ~8em and center the line in it: short
+            // comments sample the light mid band instead of flashing all three stops.
+            const span = Math.max(line.width, fontSize * 8);
+            const gradientStart = left - (span - line.width) / 2;
+            const gradient = ink.createLinearGradient(gradientStart, 0, gradientStart + span, 0);
             const colors = danmakuEffects[sprite.effect].colors;
             colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color));
             ink.fillStyle = gradient;
@@ -292,7 +296,7 @@ export const Danmaku = memo(function Danmaku({
                   ink.shadowColor = danmakuEffects.high.colors[0];
                   ink.shadowBlur = Math.min(5, fontSize * 0.16) * rasterScale;
                 } else {
-                  ink.shadowColor = 'rgba(255, 204, 140, 0.26)';
+                  ink.shadowColor = 'rgba(185, 202, 222, 0.26)';
                   ink.shadowBlur = 2.5 * rasterScale;
                 }
                 ink.fillText(seg.text, cursor, y);

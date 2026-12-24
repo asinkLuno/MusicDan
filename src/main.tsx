@@ -1,7 +1,17 @@
 import '@fontsource-variable/figtree';
 import '@fontsource-variable/azeret-mono';
 import './index.css';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  ViewTransition,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import { MessagesSquare, Search, Settings as SettingsIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -94,15 +104,15 @@ function App() {
   }, []);
   const clearSelection = useCallback(() => setSelectedSongs(EMPTY_SONGS), []);
   const clearError = useCallback(() => setError(''), [setError]);
-  const toggleFull = useCallback(() => setFull((value) => !value), []);
-  const returnToDanmaku = useCallback(() => setTab('danmaku'), []);
+  const toggleFull = useCallback(() => startTransition(() => setFull((value) => !value)), []);
+  const returnToDanmaku = useCallback(() => startTransition(() => setTab('danmaku')), []);
   const selectLyric = useCallback((id: number) => setLyricChoice({ key: lyricKey, id }), [lyricKey]);
 
   const openManualMatch = useCallback(() => {
     const keyword = np ? `${np.title} ${np.artist}`.trim() : '';
     setSelectedSongs(snapshot?.songs || (snapshot?.song ? [snapshot.song] : EMPTY_SONGS));
     setAutoSearch({ keyword, nonce: ++autoSearchNonce.current });
-    setTab('search');
+    startTransition(() => setTab('search'));
   }, [np, snapshot?.song, snapshot?.songs]);
 
   useEffect(() => {
@@ -115,7 +125,7 @@ function App() {
 
   useEffect(() => {
     const back = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFull(false);
+      if (e.key === 'Escape') startTransition(() => setFull(false));
     };
     window.addEventListener('keydown', back);
     return () => window.removeEventListener('keydown', back);
@@ -124,8 +134,8 @@ function App() {
   useEffect(() => {
     if (full || tab !== 'danmaku') {
       const back = () => {
-        if (full) setFull(false);
-        else setTab('danmaku');
+        if (full) startTransition(() => setFull(false));
+        else startTransition(() => setTab('danmaku'));
       };
       if (window.history.state?.musicdanBack) window.history.replaceState({ musicdanBack: true }, '');
       else window.history.pushState({ musicdanBack: true }, '');
@@ -149,7 +159,10 @@ function App() {
             : '这首歌还没有可用评论';
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground" style={SAFE_AREA_STYLE}>
+    <div
+      className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground metal-sheen"
+      style={SAFE_AREA_STYLE}
+    >
       {error && (
         <Alert variant="destructive" className="shrink-0">
           <div className="flex items-center justify-between gap-3">
@@ -164,7 +177,7 @@ function App() {
       <Tabs
         value={tab}
         onValueChange={(value) => {
-          setTab(String(value));
+          startTransition(() => setTab(String(value)));
           void invoke('plugin:media|haptic_feedback', { kind: 'tick' }).catch(() => {});
         }}
         className="flex min-h-0 flex-1 flex-col"
@@ -176,156 +189,174 @@ function App() {
           )}
         >
           {tab === 'danmaku' && (
-            <section aria-label="弹幕播放器" className="flex min-h-0 flex-1 flex-col gap-3">
-              {(np || !full) && (
-                <header className={cn('flex shrink-0 items-center gap-3', full && 'px-4 pt-3')}>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <MarqueeText text={np ? np.title : 'MusicDan'} kind="title" />
-                    <MarqueeText
-                      text={
-                        np
-                          ? [np.artist, np.album || snapshot?.song?.album].filter(Boolean).join(' · ') || '未知专辑'
-                          : '等待识别当前播放歌曲'
-                      }
-                      kind="caption"
+            <ViewTransition enter="fade-in" exit="fade-out" default="none">
+              <section aria-label="弹幕播放器" className="flex min-h-0 flex-1 flex-col gap-3">
+                {(np || !full) && (
+                  <ViewTransition enter="fade-in" exit="fade-out" default="none">
+                    <header className={cn('flex shrink-0 items-center gap-3', full && 'px-4 pt-3')}>
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <MarqueeText text={np ? np.title : 'MusicDan'} kind="title" />
+                        <MarqueeText
+                          text={
+                            np
+                              ? [np.artist, np.album || snapshot?.song?.album].filter(Boolean).join(' · ') || '未知专辑'
+                              : '等待识别当前播放歌曲'
+                          }
+                          kind="caption"
+                        />
+                      </div>
+                      {!full && (
+                        <Badge
+                          variant={merged || snapshot?.song ? 'default' : 'secondary'}
+                          className="max-w-[52%] shrink-0"
+                        >
+                          <span className="truncate">
+                            {merged && snapshot?.songs
+                              ? `已合并 ${snapshot.songs.length} 首歌曲的评论`
+                              : snapshot?.manualMatch
+                                ? `已保存的匹配${snapshot.song && np && snapshot.song.name !== np.title ? ` · ${snapshot.song.name}` : ''}`
+                                : snapshot?.song
+                                  ? `自动匹配${np && snapshot.song.name !== np.title ? ` · ${snapshot.song.name}` : ''}`
+                                  : '等待识别当前歌曲'}
+                          </span>
+                        </Badge>
+                      )}
+                    </header>
+                  </ViewTransition>
+                )}
+
+                <ViewTransition name="lyric-stage" update="auto" default="none">
+                  <div
+                    className={cn(
+                      'relative flex min-h-[160px] flex-1 flex-col overflow-hidden bg-card metal-sheen-soft',
+                      !full && 'rounded-2xl',
+                    )}
+                  >
+                    <LyricsBackground
+                      key={`${currentKey}:${lyricSong?.songId}`}
+                      snapshot={snapshot}
+                      songId={lyricSong?.songId}
+                      onError={fail}
+                    />
+                    <div className="pointer-events-none absolute inset-0 z-10">
+                      <Danmaku snapshot={snapshot} settings={cfg} />
+                    </div>
+                    {waiting && (
+                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 p-5 text-center">
+                        <p className="m-0 text-sm text-muted-foreground">{waiting}</p>
+                        {!snapshot?.permissionGranted ? (
+                          <Button onClick={() => void invoke('plugin:media|open_permission_settings').catch(fail)}>
+                            授权读取播放信息
+                          </Button>
+                        ) : snapshot?.error ? (
+                          <Button variant="secondary" onClick={() => void invoke('retry_match').catch(fail)}>
+                            重新匹配
+                          </Button>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                </ViewTransition>
+
+                <ViewTransition>
+                  <div
+                    className={cn(
+                      'flex shrink-0 flex-col',
+                      full && 'bg-gradient-to-t from-background/95 to-transparent px-4 pb-3 pt-6',
+                    )}
+                  >
+                    <PlaybackControls
+                      key={`${currentKey}:${np?.packageName || ''}`}
+                      snapshot={snapshot}
+                      full={full}
+                      totalComments={totalComments}
+                      visibleComments={visibleComments}
+                      loadingMore={loadingMore}
+                      lyricSongs={lyricSongs}
+                      lyricKey={lyricKey}
+                      lyricSongId={lyricSong?.songId}
+                      onError={fail}
+                      onToggleFull={toggleFull}
+                      onOpenManualMatch={openManualMatch}
+                      onSelectLyric={selectLyric}
                     />
                   </div>
-                  {!full && (
-                    <Badge
-                      variant={merged || snapshot?.song ? 'default' : 'secondary'}
-                      className="max-w-[52%] shrink-0"
-                    >
-                      <span className="truncate">
-                        {merged && snapshot?.songs
-                          ? `已合并 ${snapshot.songs.length} 首歌曲的评论`
-                          : snapshot?.manualMatch
-                            ? `已保存的匹配${snapshot.song && np && snapshot.song.name !== np.title ? ` · ${snapshot.song.name}` : ''}`
-                            : snapshot?.song
-                              ? `自动匹配${np && snapshot.song.name !== np.title ? ` · ${snapshot.song.name}` : ''}`
-                              : '等待识别当前歌曲'}
-                      </span>
-                    </Badge>
-                  )}
-                </header>
-              )}
-
-              <div
-                className={cn(
-                  'relative flex min-h-[160px] flex-1 flex-col overflow-hidden bg-card',
-                  !full && 'rounded-2xl',
-                )}
-              >
-                <LyricsBackground
-                  key={`${currentKey}:${lyricSong?.songId}`}
-                  snapshot={snapshot}
-                  songId={lyricSong?.songId}
-                  onError={fail}
-                />
-                <div className="pointer-events-none absolute inset-0 z-10">
-                  <Danmaku snapshot={snapshot} settings={cfg} />
-                </div>
-                {waiting && (
-                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 p-5 text-center">
-                    <p className="m-0 text-sm text-muted-foreground">{waiting}</p>
-                    {!snapshot?.permissionGranted ? (
-                      <Button onClick={() => void invoke('plugin:media|open_permission_settings').catch(fail)}>
-                        授权读取播放信息
-                      </Button>
-                    ) : snapshot?.error ? (
-                      <Button variant="secondary" onClick={() => void invoke('retry_match').catch(fail)}>
-                        重新匹配
-                      </Button>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-
-              <div
-                className={cn(
-                  'flex shrink-0 flex-col',
-                  full && 'bg-gradient-to-t from-background/95 to-transparent px-4 pb-3 pt-6',
-                )}
-              >
-                <PlaybackControls
-                  key={`${currentKey}:${np?.packageName || ''}`}
-                  snapshot={snapshot}
-                  full={full}
-                  totalComments={totalComments}
-                  visibleComments={visibleComments}
-                  loadingMore={loadingMore}
-                  lyricSongs={lyricSongs}
-                  lyricKey={lyricKey}
-                  lyricSongId={lyricSong?.songId}
-                  onError={fail}
-                  onToggleFull={toggleFull}
-                  onOpenManualMatch={openManualMatch}
-                  onSelectLyric={selectLyric}
-                />
-              </div>
-            </section>
+                </ViewTransition>
+              </section>
+            </ViewTransition>
           )}
 
           {tab === 'search' && (
-            <Suspense fallback={TAB_FALLBACK}>
-              <SearchView
-                playingDuration={np?.duration || 0}
-                canMatch={Boolean(np)}
-                currentKey={currentKey}
-                selectedSongs={selectedSongs}
-                onSelectSongs={selectSongs}
-                onClearSelection={clearSelection}
-                onApplied={returnToDanmaku}
-                onClearError={clearError}
-                onError={fail}
-                autoSearch={autoSearch}
-              />
-            </Suspense>
+            <ViewTransition enter="fade-in" exit="fade-out" default="none">
+              <Suspense fallback={TAB_FALLBACK}>
+                <ViewTransition enter="fade-in" default="none">
+                  <SearchView
+                    playingDuration={np?.duration || 0}
+                    canMatch={Boolean(np)}
+                    currentKey={currentKey}
+                    selectedSongs={selectedSongs}
+                    onSelectSongs={selectSongs}
+                    onClearSelection={clearSelection}
+                    onApplied={returnToDanmaku}
+                    onClearError={clearError}
+                    onError={fail}
+                    autoSearch={autoSearch}
+                  />
+                </ViewTransition>
+              </Suspense>
+            </ViewTransition>
           )}
 
           {tab === 'settings' && (
-            <Suspense fallback={TAB_FALLBACK}>
-              <SettingsView
-                permissionGranted={Boolean(snapshot?.permissionGranted)}
-                cfg={cfg}
-                overlay={overlay}
-                onSetOverlay={setOverlay}
-                onChange={change}
-                onClearError={clearError}
-                onError={fail}
-              />
-            </Suspense>
+            <ViewTransition enter="fade-in" exit="fade-out" default="none">
+              <Suspense fallback={TAB_FALLBACK}>
+                <ViewTransition enter="fade-in" default="none">
+                  <SettingsView
+                    permissionGranted={Boolean(snapshot?.permissionGranted)}
+                    cfg={cfg}
+                    overlay={overlay}
+                    onSetOverlay={setOverlay}
+                    onChange={change}
+                    onClearError={clearError}
+                    onError={fail}
+                  />
+                </ViewTransition>
+              </Suspense>
+            </ViewTransition>
           )}
         </main>
 
         {!full && (
-          <nav aria-label="主导航" className="w-full shrink-0 border-t bg-background px-3 pt-2 pb-2">
-            <div className="mx-auto w-full max-w-[850px]">
-              <TabsList className="grid h-16 w-full grid-cols-3 rounded-2xl">
-                <TabsTrigger value="danmaku" className="flex-col gap-1 text-xs data-active:shadow-none">
-                  <MessagesSquare className="size-5" />
-                  弹幕
-                </TabsTrigger>
-                <TabsTrigger
-                  value="search"
-                  className="flex-col gap-1 text-xs data-active:shadow-none"
-                  onPointerEnter={() => void loadSearchView()}
-                  onFocus={() => void loadSearchView()}
-                >
-                  <Search className="size-5" />
-                  搜索匹配
-                </TabsTrigger>
-                <TabsTrigger
-                  value="settings"
-                  className="flex-col gap-1 text-xs data-active:shadow-none"
-                  onPointerEnter={() => void loadSettingsView()}
-                  onFocus={() => void loadSettingsView()}
-                >
-                  <SettingsIcon className="size-5" />
-                  设置
-                </TabsTrigger>
-              </TabsList>
-            </div>
-          </nav>
+          <ViewTransition enter="fade-in" exit="fade-out" default="none">
+            <nav aria-label="主导航" className="w-full shrink-0 border-t bg-background px-3 pt-2 pb-2">
+              <div className="mx-auto w-full max-w-[850px]">
+                <TabsList className="grid h-16 w-full grid-cols-3 rounded-2xl">
+                  <TabsTrigger value="danmaku" className="flex-col gap-1 text-xs data-active:shadow-none">
+                    <MessagesSquare className="size-5" />
+                    弹幕
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="search"
+                    className="flex-col gap-1 text-xs data-active:shadow-none"
+                    onPointerEnter={() => void loadSearchView()}
+                    onFocus={() => void loadSearchView()}
+                  >
+                    <Search className="size-5" />
+                    搜索匹配
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="settings"
+                    className="flex-col gap-1 text-xs data-active:shadow-none"
+                    onPointerEnter={() => void loadSettingsView()}
+                    onFocus={() => void loadSettingsView()}
+                  >
+                    <SettingsIcon className="size-5" />
+                    设置
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+            </nav>
+          </ViewTransition>
         )}
       </Tabs>
     </div>

@@ -1,5 +1,5 @@
 {
-  "textColor": "#f7efe0",
-  "high": { "minLikes": 1000, "colors": ["#f5c87e", "#fff2d6", "#e8a54f"] },
-  "top": { "minLikes": 10000, "colors": ["#ff9b38", "#ffe4a6", "#f0721e"] }
+  "textColor": "#e9edf2",
+  "high": { "minLikes": 1000, "colors": ["#c2cdda", "#f5f8fa", "#aab8ca"] },
+  "top": { "minLikes": 10000, "colors": ["#a4c0e6", "#eff5fc", "#7fa2cf"] }
 }

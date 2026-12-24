@@ -27,24 +27,40 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  /* Gunmetal base with a faint blue cast: polished-metal dark theme. */
+  --background: oklch(0.155 0.012 250);
+  --foreground: oklch(0.93 0.008 250);
+  --card: oklch(0.205 0.014 250);
+  --card-foreground: oklch(0.93 0.008 250);
+  --popover: oklch(0.22 0.014 250);
+  --popover-foreground: oklch(0.93 0.008 250);
+  --primary: oklch(0.8 0.045 250);
+  --primary-foreground: oklch(0.16 0.012 250);
+  --secondary: oklch(0.26 0.016 250);
+  --secondary-foreground: oklch(0.93 0.008 250);
+  --muted: oklch(0.25 0.014 250);
+  --muted-foreground: oklch(0.7 0.014 250);
+  --accent: oklch(0.28 0.02 250);
+  --accent-foreground: oklch(0.95 0.006 250);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --border: oklch(0.85 0.02 250 / 13%);
+  --input: oklch(0.85 0.02 250 / 17%);
+  --ring: oklch(0.75 0.05 250);
+  --text-glow: 0 0 12px oklch(0.8 0.05 250 / 0.5), 0 0 34px oklch(0.8 0.05 250 / 0.22);
+}
+
+@layer utilities {
+  /* Metallic light bloom from above: the app reads as one sheet of metal
+     under a studio light. Layer over bg-background / bg-card. */
+  .metal-sheen {
+    background-image: radial-gradient(120% 55% at 50% -10%, oklch(0.55 0.055 250 / 0.3), transparent 70%);
+    background-repeat: no-repeat;
+  }
+
+  .metal-sheen-soft {
+    background-image: radial-gradient(130% 60% at 50% -10%, oklch(0.55 0.055 250 / 0.16), transparent 72%);
+    background-repeat: no-repeat;
+  }
 }
 
 @theme inline {
@@ -87,5 +103,49 @@
   body {
     @apply bg-background text-foreground;
     touch-action: manipulation;
+  }
+}
+/* --- View transitions (React <ViewTransition>, Chromium-backed WebView) --- */
+
+/* Live root: unnamed chrome swaps instantly and keeps rendering (danmaku canvas,
+   lyric rows, polling state) while classed groups above animate. */
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* Transitions are short; never let the snapshot overlay swallow taps. */
+::view-transition {
+  pointer-events: none;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Tab panels / nav / header: cross-fade, exit completes before enter starts. */
+::view-transition-old(.fade-out) {
+  animation: 150ms ease-in fade reverse;
+}
+
+::view-transition-new(.fade-in) {
+  animation: 210ms ease-out 150ms both fade;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }
